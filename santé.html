@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Capteur Pouls — Téléphone</title>
+  <style>
+    body { background: #000; color: #fff; font-family: Arial, sans-serif; text-align: center; padding: 20px; margin: 0; }
+    .carte { max-width: 400px; margin: auto; background: #0d0f12; border: 2px solid #2ecc71; border-radius: 16px; padding: 20px; }
+    #bpm { font-size: 62px; font-weight: bold; color: #2ecc71; margin: 10px 0; }
+    #etat { color: #facc15; font-size: 14px; min-height: 40px; }
+    canvas { width: 100%; height: 100px; background: #14181f; border-radius: 10px; margin: 12px 0; }
+    button { width: 100%; padding: 15px; border: none; border-radius: 10px; background: #2ecc71; color: #000; font-size: 17px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+    button.stop { background: #dc2626; color: #fff; }
+    .btn-retour { background: #1f2937; color: #fff; border: 1px solid #374151; font-size: 14px; padding: 10px; }
+    .info { color: #9ca3af; font-size: 12px; margin-top: 8px; line-height: 1.5; }
+    video { width: 1px; height: 1px; opacity: 0; position: absolute; }
+  </style>
+</head>
+<body>
+  <div class="carte">
+    <h2>📱 Capteur Pouls Optique</h2>
+    <div id="mqtt-statut" class="info">🟡 Connexion au miroir...</div>
+    <div id="bpm">-- BPM</div>
+    <p id="etat">Appuyez sur Démarrer puis posez doucement votre doigt sur la caméra arrière et le flash.</p>
+    <canvas id="graphe" width="300" height="100"></canvas>
+    <button id="btn" onclick="basculer()">▶ Démarrer la mesure</button>
+    <button class="btn-retour" onclick="location.href='index.html'">← Retour à l'écran Miroir</button>
+    <p class="info">Sur Android, le flash s'allume seul. Sur iPhone, placez le doigt devant une lampe bien éclairée.</p>
+  </div>
+
+  <video id="vid" autoplay playsinline muted></video>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+    const TOPIC_TEL = 'iut_miroir_sante_b/pouls_tel';
+
+    client.on('connect', () => {
+      $('mqtt-statut').textContent = '🟢 Relié au Miroir Santé (MQTT)';
+      $('mqtt-statut').style.color = '#4ade80';
+    });
+
+    const cProc = document.createElement('canvas');
+    cProc.width = cProc.height = 40;
+    const ctxP = cProc.getContext('2d', { willReadFrequently: true });
+    const ctxG = $('graphe').getContext('2d');
+
+    let stream = null, actif = false, brut = [], signal = [], dernierEnvoi = 0;
+
+    async function basculer() {
+      if (actif) return arreter();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 160 }, height: { ideal: 120 } }
+        });
+        $('vid').srcObject = stream;
+        await $('vid').play();
+
+        // Activation du flash sur Android Chrome
+        const track = stream.getVideoTracks()[0];
+        try { await track.applyConstraints({ advanced: [{ torch: true }] }); }
+        catch { $('etat').textContent = '⚠️ Flash bloqué (iOS) : placez votre doigt sous une lampe.'; }
+
+        actif = true; brut = []; signal = [];
+        $('btn').textContent = '⏹ Arrêter la mesure';
+        $('btn').classList.add('stop');
+        requestAnimationFrame(boucle);
+      } catch {
+        $('etat').textContent = '❌ Caméra refusée. Ouvrez la page en HTTPS (GitHub Pages).';
+      }
+    }
+
+    function arreter() {
+      actif = false;
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      $('btn').textContent = '▶ Démarrer la mesure';
+      $('btn').classList.remove('stop');
+      $('etat').textContent = 'Mesure arrêtée.';
+    }
+
+    function boucle() {
+      if (!actif) return;
+      ctxP.drawImage($('vid'), 0, 0, 40, 40);
+      const px = ctxP.getImageData(0, 0, 40, 40).data;
+
+      let sumR = 0, sumG = 0, nb = px.length / 4;
+      for (let i = 0; i < px.length; i += 4) { sumR += px[i]; sumG += px[i + 1]; }
+      const r = sumR / nb, g = sumG / nb, now = performance.now();
+
+      // Vérifie que le doigt couvre bien la lentille
+      if (r < 80 || r < g * 1.1) {
+        $('etat').textContent = '👆 Couvrez bien la caméra arrière + le flash avec votre doigt.';
+        brut = []; signal = [];
+        return requestAnimationFrame(boucle);
+      }
+
+      brut.push({ t: now, r });
+      brut = brut.filter(p => now - p.t < 7000);
+
+      // Filtrage : supprime la dérive de luminosité pour isoler l'onde cardiaque
+      const moy = arr => arr.reduce((a, b) => a + b.r, 0) / arr.length;
+      const val = moy(brut.slice(-4)) - moy(brut.slice(-30));
+      signal.push({ t: now, v: val });
+      signal = signal.filter(p => now - p.t < 7000);
+
+      dessinerCourbe();
+      calculerBPM(now);
+      requestAnimationFrame(boucle);
+    }
+
+    function dessinerCourbe() {
+      const pts = signal.slice(-150);
+      const max = Math.max(...pts.map(p => Math.abs(p.v)), 0.5);
+      ctxG.clearRect(0, 0, 300, 100);
+      ctxG.strokeStyle = '#2ecc71'; ctxG.lineWidth = 2; ctxG.beginPath();
+      pts.forEach((p, i) => {
+        const x = (i / 150) * 300, y = 50 - (p.v / max) * 40;
+        i === 0 ? ctxG.moveTo(x, y) : ctxG.lineTo(x, y);
+      });
+      ctxG.stroke();
+    }
+
+    function calculerBPM(now) {
+      if (signal.length < 70) { $('etat').textContent = '⏳ Mesure en cours... gardez le doigt immobile (8 s).'; return; }
+
+      const max = Math.max(...signal.map(p => p.v));
+      const pics = [];
+      for (let i = 1; i < signal.length - 1; i++) {
+        if (signal[i].v > signal[i - 1].v && signal[i].v >= signal[i + 1].v && signal[i].v > max * 0.25) {
+          if (!pics.length || signal[i].t - pics[pics.length - 1] > 380) pics.push(signal[i].t);
+        }
+      }
+
+      const dts = [];
+      for (let i = 1; i < pics.length; i++) {
+        const dt = pics[i] - pics[i - 1];
+        if (dt >= 380 && dt <= 1400) dts.push(dt);
+      }
+      if (dts.length < 3) return;
+
+      dts.sort((a, b) => a - b);
+      const bpm = Math.round(60000 / dts[Math.floor(dts.length / 2)]);
+      $('bpm').textContent = bpm + ' BPM';
+      $('etat').textContent = '✅ Pouls détecté et envoyé au Miroir en direct !';
+
+      if (now - dernierEnvoi > 1000 && client.connected) {
+        dernierEnvoi = now;
+        client.publish(TOPIC_TEL, JSON.stringify({ pouls: bpm }));
+      }
+    }
+  </script>
+</body>
+</html>

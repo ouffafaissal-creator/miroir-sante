@@ -1,11 +1,12 @@
 // Raccourci : $('id') remplace document.getElementById('id')
 const $ = id => document.getElementById(id);
 const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
-const T_CAP = 'iut_miroir_sante_b/capteurs';
-const T_CMD = 'iut_miroir_sante_b/commandes';
-const T_TEL = 'iut_miroir_sante_b/pouls_tel';
 
-let temp = null, pouls = null, sos = false, zen = null, telActif = 0;
+const T_CAP = 'iut_miroir_sante_b/capteurs';   // Reçoit Wokwi (temp, distance, presence, sos)
+const T_CMD = 'iut_miroir_sante_b/commandes';  // Envoie commandes vers Wokwi
+const T_TEL = 'iut_miroir_sante_b/pouls_tel';  // Reçoit le pouls UNIQUEMENT du téléphone
+
+let temp = null, pouls = null, sos = false, zen = null;
 
 // 1. HORLOGE (chaque seconde)
 function majHeure() {
@@ -15,7 +16,7 @@ function majHeure() {
 setInterval(majHeure, 1000);
 majHeure();
 
-// 2. CONNEXION TEMPS RÉEL (WOKWI + TÉLÉPHONE VIA MQTT)
+// 2. CONNEXION MQTT TEMPS RÉEL (WOKWI + TÉLÉPHONE)
 client.on('connect', () => {
   $('badge-mqtt').textContent = '🟢 MQTT connecté';
   $('badge-mqtt').className = 'badge ok';
@@ -25,26 +26,26 @@ client.on('connect', () => {
 client.on('message', (topic, msg) => {
   const d = JSON.parse(msg.toString());
 
-  // Réception du vrai pouls depuis le téléphone (prioritaire 10 s sur Wokwi)
+  // Lecture cardiaque : EXCLUSIVEMENT depuis le téléphone
   if (topic === T_TEL) {
-    telActif = Date.now();
     reveiller();
-    majCapteurs(null, d.pouls, true);
+    majPouls(d.pouls);
+    verifierAlertes();
     return;
   }
 
-  // Réception des capteurs Wokwi
+  // Capteurs Wokwi (radar, présence/RGPD, température et bouton SOS)
   $('badge-radar').textContent = '📡 Radar : ' + d.distance + ' cm';
   $('dist-veille').textContent = '📡 Radar : ' + d.distance + ' cm — Approchez (< 80 cm)';
+
   if (d.purge) return purgeRGPD(false);
   if (d.presence) reveiller();
-
-  const poulsWokwi = (Date.now() - telActif < 10000) ? null : d.pouls;
-  majCapteurs(d.temp, poulsWokwi, false);
+  if (d.temp !== undefined) majTemp(d.temp);
+  verifierAlertes();
   if (d.sos && !sos) alerterSOS('physique');
 });
 
-// 3. CAPTEURS & ALERTES AUTOMATIQUES
+// 3. MISE À JOUR TEMPÉRATURE, POULS & ALERTES
 function setEtat(idVal, idPill, valeur, couleur, label, classe) {
   $(idVal).textContent = valeur;
   $(idVal).style.color = couleur;
@@ -57,33 +58,34 @@ function conseil(texte, couleur = '#fff') {
   $('texte-conseil').style.color = couleur;
 }
 
-function majCapteurs(t, p, depuisTel = false) {
-  if (t !== null) {
-    temp = Number(t);
-    if (temp >= 38.5)      setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#ef4444', 'Fièvre', 'danger');
-    else if (temp >= 37.8) setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#f59e0b', 'Vigilance', 'warn');
-    else                   setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#2ecc71', 'Normale', 'ok');
-  }
+function majTemp(t) {
+  temp = Number(t);
+  if (temp >= 38.5)      setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#ef4444', 'Fièvre', 'danger');
+  else if (temp >= 37.8) setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#f59e0b', 'Vigilance', 'warn');
+  else if (temp < 35.5)  setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#60a5fa', 'Basse', 'warn');
+  else                   setEtat('val-temp', 'etat-temp', temp.toFixed(1) + ' °C', '#2ecc71', 'Normale', 'ok');
+}
 
-  if (p !== null) {
-    pouls = p;
-    const tag = depuisTel ? ' 📱' : '';
-    if (p > 105)           setEtat('val-pouls', 'etat-pouls', p + ' BPM', '#f59e0b', 'Élevé' + tag, 'warn');
-    else if (p < 55)       setEtat('val-pouls', 'etat-pouls', p + ' BPM', '#60a5fa', 'Bas' + tag, 'warn');
-    else                   setEtat('val-pouls', 'etat-pouls', p + ' BPM', '#2ecc71', 'Normal' + tag, 'ok');
-  }
+function majPouls(p) {
+  pouls = Number(p);
+  if (pouls > 105)       setEtat('val-pouls', 'etat-pouls', pouls + ' BPM', '#f59e0b', 'Élevé 📱', 'warn');
+  else if (pouls < 55)   setEtat('val-pouls', 'etat-pouls', pouls + ' BPM', '#60a5fa', 'Bas 📱', 'warn');
+  else                   setEtat('val-pouls', 'etat-pouls', pouls + ' BPM', '#2ecc71', 'Normal 📱', 'ok');
+}
 
+function verifierAlertes() {
   if (temp !== null && temp >= 38.5)      conseil('⚠️ Forte fièvre (' + temp.toFixed(1) + ' °C) ! Consultez l’infirmerie (Bât. A).', '#fca5a5');
   else if (pouls !== null && pouls > 110) conseil('💓 Pouls élevé (' + pouls + ' BPM). Essayez la respiration à droite.', '#fcd34d');
 }
 
 function analyser() {
   if (temp === null && pouls === null) return simuler('normal');
-  const txtT = temp !== null ? temp.toFixed(1) + ' °C' : '-- °C';
-  const txtP = pouls !== null ? pouls + ' BPM' : '-- BPM';
-  if (temp !== null && temp >= 38.5)  conseil('⚠️ Fièvre confirmée (' + txtT + ').', '#fca5a5');
-  else if (pouls !== null && pouls > 105) conseil('💓 Pouls rapide (' + txtP + '). Respirez 1 min.', '#fcd34d');
-  else conseil('✅ Constantes normales (' + txtT + ' / ' + txtP + ').', '#86efac');
+  const txtT = temp !== null ? temp.toFixed(1) + ' °C' : 'temp. en attente';
+  const txtP = pouls !== null ? pouls + ' BPM' : 'pouls en attente du téléphone';
+
+  if (temp !== null && temp >= 38.5)      conseil('⚠️ Fièvre confirmée (' + txtT + '). Rendez-vous à l’infirmerie.', '#fca5a5');
+  else if (pouls !== null && pouls > 105) conseil('💓 Pouls rapide (' + txtP + '). Respirez 1 min à droite.', '#fcd34d');
+  else conseil('✅ Constantes dans la norme (' + txtT + ' / ' + txtP + ').', '#86efac');
 }
 
 // 4. BOUTON SOS (Synchronisé Site <-> Wokwi)
@@ -106,10 +108,10 @@ function annulerSOS(pub = true) {
 
 // 5. SYMPTÔMES & COHÉRENCE CARDIAQUE
 const avis = {
-  Fièvre: '🤒 Hydratez-vous et consultez si > 38.5 °C.',
-  Malaise: '💫 Asseyez-vous et utilisez le bouton SOS si besoin.',
-  Blessure: '🩹 Comprimez la plaie et appuyez sur SOS.',
-  Stress: '🧘 Lancez la cohérence cardiaque dans la colonne verte.'
+  Fièvre:   '🤒 Hydratez-vous et consultez si la température dépasse 38.5 °C.',
+  Malaise:  '💫 Asseyez-vous calmement et utilisez le bouton SOS si besoin.',
+  Blessure: '🩹 Comprimez la plaie avec un tissu propre et appuyez sur SOS.',
+  Stress:   '🧘 Lancez l’exercice de cohérence cardiaque dans la colonne verte.'
 };
 
 function choisirSymptome(nom, btn) {
@@ -143,11 +145,11 @@ function respirer() {
 
 // 6. PURGE RGPD, VEILLE & SECOURS
 function purgeRGPD(pub = true) {
-  temp = pouls = null; telActif = 0;
+  temp = pouls = null;
   setEtat('val-temp', 'etat-temp', '-- °C', '#fff', 'En attente', 'gris-bg');
-  setEtat('val-pouls', 'etat-pouls', '-- BPM', '#fff', 'En attente', 'gris-bg');
+  setEtat('val-pouls', 'etat-pouls', '-- BPM', '#fff', 'En attente tel', 'gris-bg');
   document.querySelectorAll('.btn-symp').forEach(b => b.classList.remove('actif'));
-  conseil('Approchez-vous, lancez une analyse ou choisissez un symptôme.');
+  conseil('Approchez-vous, mesurez votre pouls sur téléphone ou choisissez un symptôme.');
   annulerSOS(false);
   if (zen) respirer();
   $('veille').classList.remove('cache');
@@ -159,6 +161,11 @@ function purgeRGPD(pub = true) {
 const reveiller = () => $('veille').classList.add('cache');
 function simuler(type) {
   reveiller();
-  if (type === 'normal') { majCapteurs(36.8, 72); conseil('✅ Constantes normales (36.8 °C / 72 BPM).', '#86efac'); }
-  else majCapteurs(39.2, 114);
+  if (type === 'normal') {
+    majTemp(36.8); majPouls(72);
+    conseil('✅ Constantes normales (36.8 °C / 72 BPM).', '#86efac');
+  } else {
+    majTemp(39.2); majPouls(114);
+    verifierAlertes();
+  }
 }

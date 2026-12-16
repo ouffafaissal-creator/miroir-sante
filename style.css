@@ -18,7 +18,7 @@ header { border-bottom: 2px solid #262626; padding-bottom: 12px; margin-bottom: 
 .warn    { background: #78350f; color: #fcd34d; }
 .danger  { background: #7f1d1d; color: #fca5a5; }
 
-/* Grille responsive : 3 colonnes sur PC/miroir, empilées sur mobile */
+/* Grille responsive : 3 colonnes sur PC/miroir, 1 colonne sur mobile */
 .colonnes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; flex: 1; }
 .boite { background: #0d0f12; padding: 18px; border-radius: 16px; border: 2px solid #333; display: flex; flex-direction: column; }
 .rouge { border-color: #e74c3c; }
@@ -30,6 +30,7 @@ button { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; b
 button:hover { background: #374151; }
 #btn-sos { background: #dc2626; border: none; font-size: 18px; padding: 18px; }
 .btn-petit { font-size: 13px; padding: 8px; background: #374151; margin: 8px 0 0; }
+.btn-tel { background: #065f46; border-color: #10b981; color: #ecfdf5; }
 .alerte-sos { background: #2b0f12; border: 1px solid #ef4444; border-radius: 10px; padding: 12px; text-align: center; color: #fca5a5; margin-bottom: 10px; }
 
 /* Capteurs et symptômes */
@@ -54,9 +55,143 @@ footer { margin-top: 18px; padding: 12px 16px; background: #0f131a; border: 1px 
 footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
 footer button { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
 
-/* ==========================================
-   ADAPTATION TABLETTE & SMARTPHONE (RESPONSIVE)
-   ========================================== */
+/* Adaptation tablette et smartphone */
+@media (max-width: 980px) {
+  .colonnes { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  header { flex-direction: column; align-items: flex-start; }
+  .statuts { width: 100%; justify-content: space-between; }
+  #cercle { width: 95px; height: 95px; margin: 22px auto; }
+  footer > div { width: 100%; }
+  footer button { flex: 1; }
+}* { box-sizing: border-box; }
+body { background: #000; color: #fff; font-family: Arial, sans-serif; margin: 0; padding: clamp(12px, 2vw, 20px); min-height: 100vh; display: flex; flex-direction: column; }
+h1 { font-size: clamp(20px, 3vw, 28px); margin: 4px 0; }
+h2, h3, h4, p { margin: 5px 0; }
+.gris { color: #9ca3af; font-size: 13px; }
+.centre { text-align: center; }
+.cache { display: none !important; }
+
+/* En-tête et badges */
+header, .statuts, .mesure, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+header { border-bottom: 2px solid #262626; padding-bottom: 12px; margin-bottom: 18px; }
+#horloge { font-size: clamp(20px, 2.5vw, 28px); }
+.badge, .pill { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.attente { background: #2d2410; color: #facc15; border: 1px solid #854d0e; }
+.ok      { background: #064e3b; color: #4ade80; border: 1px solid #166534; }
+.radar   { background: #111827; color: #93c5fd; border: 1px solid #1e3a8a; }
+.gris-bg { background: #1f2937; color: #9ca3af; }
+.warn    { background: #78350f; color: #fcd34d; }
+.danger  { background: #7f1d1d; color: #fca5a5; }
+
+/* Grille responsive : 3 colonnes sur PC/miroir, 1 colonne sur mobile */
+.colonnes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; flex: 1; }
+.boite { background: #0d0f12; padding: 18px; border-radius: 16px; border: 2px solid #333; display: flex; flex-direction: column; }
+.rouge { border-color: #e74c3c; }
+.bleue { border-color: #3498db; }
+.verte { border-color: #2ecc71; }
+
+/* Boutons */
+button { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 15px; font-weight: bold; cursor: pointer; }
+button:hover { background: #374151; }
+#btn-sos { background: #dc2626; border: none; font-size: 18px; padding: 18px; }
+.btn-petit { font-size: 13px; padding: 8px; background: #374151; margin: 8px 0 0; }
+.btn-tel { background: #065f46; border-color: #10b981; color: #ecfdf5; }
+.alerte-sos { background: #2b0f12; border: 1px solid #ef4444; border-radius: 10px; padding: 12px; text-align: center; color: #fca5a5; margin-bottom: 10px; }
+
+/* Capteurs et symptômes */
+.bloc, .conseil { background: #14181f; border-radius: 10px; padding: 12px; margin-top: 10px; }
+.mesure { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #222933; }
+.valeur { font-size: clamp(22px, 2.5vw, 26px); font-weight: bold; }
+.grille-symp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-symp { margin: 0; font-size: 14px; }
+.btn-symp.actif { background: #1d4ed8; border-color: #60a5fa; }
+.conseil { border-left: 4px solid #3498db; font-size: 14px; }
+ul { padding-left: 20px; line-height: 1.6; font-size: 14px; }
+
+/* Bulle de respiration */
+#cercle { width: 110px; height: 110px; margin: 28px auto; border-radius: 50%; background: #2ecc71; color: #000; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 25px #2ecc7166; transition: 4s ease-in-out; }
+#cercle.inspire { transform: scale(1.45); background: #86efac; box-shadow: 0 0 45px #86efacaa; }
+
+/* Écran de veille RGPD, toast et pied de page */
+#veille { position: fixed; inset: 0; background: #000000f5; z-index: 99; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+#horloge-veille { font-size: clamp(42px, 10vw, 72px); font-weight: bold; }
+#toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #064e3b; border: 1px solid #10b981; padding: 10px 16px; border-radius: 10px; font-weight: bold; z-index: 100; text-align: center; width: max-content; max-width: 90%; }
+footer { margin-top: 18px; padding: 12px 16px; background: #0f131a; border: 1px dashed #374151; border-radius: 12px; font-size: 13px; color: #9ca3af; }
+footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
+footer button { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
+
+/* Adaptation tablette et smartphone */
+@media (max-width: 980px) {
+  .colonnes { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  header { flex-direction: column; align-items: flex-start; }
+  .statuts { width: 100%; justify-content: space-between; }
+  #cercle { width: 95px; height: 95px; margin: 22px auto; }
+  footer > div { width: 100%; }
+  footer button { flex: 1; }
+}* { box-sizing: border-box; }
+body { background: #000; color: #fff; font-family: Arial, sans-serif; margin: 0; padding: clamp(12px, 2vw, 20px); min-height: 100vh; display: flex; flex-direction: column; }
+h1 { font-size: clamp(20px, 3vw, 28px); margin: 4px 0; }
+h2, h3, h4, p { margin: 5px 0; }
+.gris { color: #9ca3af; font-size: 13px; }
+.centre { text-align: center; }
+.cache { display: none !important; }
+
+/* En-tête et badges */
+header, .statuts, .mesure, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+header { border-bottom: 2px solid #262626; padding-bottom: 12px; margin-bottom: 18px; }
+#horloge { font-size: clamp(20px, 2.5vw, 28px); }
+.badge, .pill { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.attente { background: #2d2410; color: #facc15; border: 1px solid #854d0e; }
+.ok      { background: #064e3b; color: #4ade80; border: 1px solid #166534; }
+.radar   { background: #111827; color: #93c5fd; border: 1px solid #1e3a8a; }
+.gris-bg { background: #1f2937; color: #9ca3af; }
+.warn    { background: #78350f; color: #fcd34d; }
+.danger  { background: #7f1d1d; color: #fca5a5; }
+
+/* Grille responsive : 3 colonnes sur PC/miroir, 1 colonne sur mobile */
+.colonnes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; flex: 1; }
+.boite { background: #0d0f12; padding: 18px; border-radius: 16px; border: 2px solid #333; display: flex; flex-direction: column; }
+.rouge { border-color: #e74c3c; }
+.bleue { border-color: #3498db; }
+.verte { border-color: #2ecc71; }
+
+/* Boutons */
+button { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 15px; font-weight: bold; cursor: pointer; }
+button:hover { background: #374151; }
+#btn-sos { background: #dc2626; border: none; font-size: 18px; padding: 18px; }
+.btn-petit { font-size: 13px; padding: 8px; background: #374151; margin: 8px 0 0; }
+.btn-tel { background: #065f46; border-color: #10b981; color: #ecfdf5; }
+.alerte-sos { background: #2b0f12; border: 1px solid #ef4444; border-radius: 10px; padding: 12px; text-align: center; color: #fca5a5; margin-bottom: 10px; }
+
+/* Capteurs et symptômes */
+.bloc, .conseil { background: #14181f; border-radius: 10px; padding: 12px; margin-top: 10px; }
+.mesure { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #222933; }
+.valeur { font-size: clamp(22px, 2.5vw, 26px); font-weight: bold; }
+.grille-symp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-symp { margin: 0; font-size: 14px; }
+.btn-symp.actif { background: #1d4ed8; border-color: #60a5fa; }
+.conseil { border-left: 4px solid #3498db; font-size: 14px; }
+ul { padding-left: 20px; line-height: 1.6; font-size: 14px; }
+
+/* Bulle de respiration */
+#cercle { width: 110px; height: 110px; margin: 28px auto; border-radius: 50%; background: #2ecc71; color: #000; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 25px #2ecc7166; transition: 4s ease-in-out; }
+#cercle.inspire { transform: scale(1.45); background: #86efac; box-shadow: 0 0 45px #86efacaa; }
+
+/* Écran de veille RGPD, toast et pied de page */
+#veille { position: fixed; inset: 0; background: #000000f5; z-index: 99; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+#horloge-veille { font-size: clamp(42px, 10vw, 72px); font-weight: bold; }
+#toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #064e3b; border: 1px solid #10b981; padding: 10px 16px; border-radius: 10px; font-weight: bold; z-index: 100; text-align: center; width: max-content; max-width: 90%; }
+footer { margin-top: 18px; padding: 12px 16px; background: #0f131a; border: 1px dashed #374151; border-radius: 12px; font-size: 13px; color: #9ca3af; }
+footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
+footer button { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
+
+/* Adaptation tablette et smartphone */
 @media (max-width: 980px) {
   .colonnes { grid-template-columns: 1fr; }
 }

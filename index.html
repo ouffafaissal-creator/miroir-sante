@@ -3,153 +3,117 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Capteur Pouls — Téléphone</title>
-  <style>
-    body { background: #000; color: #fff; font-family: Arial, sans-serif; text-align: center; padding: 20px; margin: 0; }
-    .carte { max-width: 400px; margin: auto; background: #0d0f12; border: 2px solid #2ecc71; border-radius: 16px; padding: 20px; }
-    #bpm { font-size: 64px; font-weight: bold; color: #2ecc71; margin: 10px 0; }
-    #etat { color: #facc15; font-size: 14px; min-height: 40px; }
-    canvas { width: 100%; height: 100px; background: #14181f; border-radius: 10px; margin: 12px 0; }
-    button { width: 100%; padding: 15px; border: none; border-radius: 10px; background: #2ecc71; color: #000; font-size: 17px; font-weight: bold; cursor: pointer; }
-    button.stop { background: #dc2626; color: #fff; }
-    .info { color: #9ca3af; font-size: 12px; margin-top: 12px; line-height: 1.5; }
-    video { width: 1px; height: 1px; opacity: 0; position: absolute; }
-  </style>
+  <title>Miroir Santé Connecté - IUT</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="carte">
-    <h2>📱 Capteur Pouls Optique</h2>
-    <div id="mqtt-statut" class="info">🟡 Connexion au miroir...</div>
-    <div id="bpm">-- BPM</div>
-    <p id="etat">Appuyez sur Démarrer puis posez doucement votre doigt sur la caméra arrière et le flash.</p>
-    <canvas id="graphe" width="300" height="100"></canvas>
-    <button id="btn" onclick="basculer()">▶ Démarrer la mesure</button>
-    <p class="info">Sur Android, le flash s'allume seul. Sur iPhone, placez le doigt devant une lampe bien éclairée.</p>
+
+  <!-- Écran de veille RGPD (caché par défaut) -->
+  <div id="veille" class="cache" onclick="reveiller()">
+    <div id="horloge-veille">--:--:--</div>
+    <h2>Miroir en veille — Confidentialité (RGPD)</h2>
+    <p>Toutes les données de la session ont été effacées.</p>
+    <p id="dist-veille" class="badge radar">📡 Approchez-vous (&lt; 80 cm) ou touchez l'écran</p>
   </div>
 
-  <video id="vid" autoplay playsinline muted></video>
+  <!-- Notification rapide lors d'une purge -->
+  <div id="toast" class="cache">🔒 Purge RGPD effectuée</div>
+
+  <!-- En-tête -->
+  <header>
+    <div>
+      <h1>Miroir Santé Connecté</h1>
+      <p class="gris">Bâtiment B - IUT • Traitement 100 % Anonyme</p>
+    </div>
+    <div class="statuts">
+      <span id="badge-mqtt" class="badge attente">🟡 Connexion MQTT...</span>
+      <span id="badge-radar" class="badge radar">📡 Radar : -- cm</span>
+      <h2 id="horloge">--:--:--</h2>
+    </div>
+  </header>
+
+  <!-- 3 Colonnes principales -->
+  <main class="colonnes">
+
+    <!-- 1. URGENCE -->
+    <section class="boite rouge">
+      <h3>🚨 1. Urgence &amp; Secours</h3>
+      <button id="btn-sos" onclick="alerterSOS('tactile')">🆘 APPELER LA SÉCURITÉ</button>
+
+      <div id="msg-sos" class="alerte-sos cache">
+        <b>✅ Alerte transmise au PC Sécurité (Bât. B)</b>
+        <p id="heure-sos"></p>
+        <button class="btn-petit" onclick="annulerSOS()">Annuler / Acquitter</button>
+      </div>
+
+      <h4>Gestes qui sauvent :</h4>
+      <ul>
+        <li><b>Saignement :</b> Comprimer la plaie avec un tissu propre.</li>
+        <li><b>Malaise (PLS) :</b> Allonger la personne sur le côté.</li>
+        <li><b>Arrêt :</b> Défibrillateur dans le hall (appeler le 15 / 112).</li>
+      </ul>
+    </section>
+
+    <!-- 2. BILAN SANTÉ -->
+    <section class="boite bleue">
+      <h3>🩺 2. Bilan Rapide</h3>
+      <div class="bloc">
+        <div class="mesure">
+          <div><small class="gris">Température (Capteur)</small><div id="val-temp" class="valeur">-- °C</div></div>
+          <span id="etat-temp" class="pill gris-bg">En attente</span>
+        </div>
+        <div class="mesure">
+          <div><small class="gris">Pouls (Caméra Téléphone 📱)</small><div id="val-pouls" class="valeur">-- BPM</div></div>
+          <span id="etat-pouls" class="pill gris-bg">En attente tel</span>
+        </div>
+        <button onclick="analyser()">🔍 Analyser les constantes</button>
+      </div>
+
+      <h4>Quel est votre symptôme ?</h4>
+      <div class="grille-symp">
+        <button class="btn-symp" onclick="choisirSymptome('Fièvre', this)">🤒 Fièvre</button>
+        <button class="btn-symp" onclick="choisirSymptome('Malaise', this)">💫 Malaise</button>
+        <button class="btn-symp" onclick="choisirSymptome('Blessure', this)">🩹 Blessure</button>
+        <button class="btn-symp" onclick="choisirSymptome('Stress', this)">😰 Stress</button>
+      </div>
+
+      <div class="conseil">
+        <b style="color:#3498db;">💡 Orientation &amp; Conseil :</b>
+        <p id="texte-conseil">Approchez-vous, mesurez votre pouls sur téléphone ou choisissez un symptôme.</p>
+      </div>
+    </section>
+
+    <!-- 3. BIEN-ÊTRE -->
+    <section class="boite verte">
+      <h3>🧘 3. Apaisement &amp; Stress</h3>
+      <p class="centre gris">Cohérence Cardiaque (4s / 4s)</p>
+      <div id="cercle">PRÊT</div>
+      <p id="info-zen" class="centre gris">Appuyez pour démarrer</p>
+      <button id="btn-zen" onclick="respirer()">▶ Démarrer l'exercice</button>
+
+      <h4>📞 Lignes d'écoute étudiantes :</h4>
+      <ul>
+        <li><b>Nightline :</b> 01 88 32 12 32</li>
+        <li><b>Urgence Psy :</b> 3114 (24h/24)</li>
+        <li><b>Infirmerie Campus :</b> Bâtiment A — RDC</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <!-- Bandeau d'accès capteur téléphone + secours démo -->
+  <footer>
+    <span>📱 <b>Capteur mobile &amp; Démo :</b></span>
+    <div>
+      <button class="btn-tel" onclick="location.href='capteur-tel.html'">📷 Ouvrir Capteur Pouls (Tél)</button>
+      <button onclick="simuler('normal')">✅ Normal</button>
+      <button onclick="simuler('fievre')">🌡️ Fièvre</button>
+      <button onclick="purgeRGPD()">🔒 Départ &amp; Purge RGPD</button>
+    </div>
+  </footer>
+
+  <!-- Connexion MQTT + script principal -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script>
-    const $ = id => document.getElementById(id);
-    const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
-    const TOPIC_TEL = 'iut_miroir_sante_b/pouls_tel';
-
-    client.on('connect', () => {
-      $('mqtt-statut').textContent = '🟢 Relié au Miroir Santé (MQTT)';
-      $('mqtt-statut').style.color = '#4ade80';
-    });
-
-    const cProc = document.createElement('canvas');
-    cProc.width = cProc.height = 40;
-    const ctxP = cProc.getContext('2d', { willReadFrequently: true });
-    const ctxG = $('graphe').getContext('2d');
-
-    let stream = null, actif = false, brut = [], signal = [], dernierEnvoi = 0;
-
-    async function basculer() {
-      if (actif) return arreter();
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: 160, height: 120 }
-        });
-        $('vid').srcObject = stream;
-        await $('vid').play();
-
-        // Activation du flash (Android Chrome)
-        const track = stream.getVideoTracks()[0];
-        try { await track.applyConstraints({ advanced: [{ torch: true }] }); }
-        catch { $('etat').textContent = '⚠️ Flash bloqué (iOS) : placez votre doigt sous une lampe.'; }
-
-        actif = true; brut = []; signal = [];
-        $('btn').textContent = '⏹ Arrêter la mesure';
-        $('btn').classList.add('stop');
-        requestAnimationFrame(boucle);
-      } catch {
-        $('etat').textContent = '❌ Caméra refusée. Ouvrez la page en HTTPS (GitHub Pages).';
-      }
-    }
-
-    function arreter() {
-      actif = false;
-      if (stream) stream.getTracks().forEach(t => t.stop());
-      $('btn').textContent = '▶ Démarrer la mesure';
-      $('btn').classList.remove('stop');
-      $('etat').textContent = 'Mesure arrêtée.';
-    }
-
-    function boucle() {
-      if (!actif) return;
-      ctxP.drawImage($('vid'), 0, 0, 40, 40);
-      const px = ctxP.getImageData(0, 0, 40, 40).data;
-
-      // Calcul de la moyenne de rouge (R) et de vert (G)
-      let sumR = 0, sumG = 0, nb = px.length / 4;
-      for (let i = 0; i < px.length; i += 4) { sumR += px[i]; sumG += px[i + 1]; }
-      const r = sumR / nb, g = sumG / nb, now = performance.now();
-
-      // Vérifie qu'un doigt couvre bien la lentille
-      if (r < 80 || r < g * 1.1) {
-        $('etat').textContent = '👆 Couvrez bien la caméra arrière + le flash avec votre doigt.';
-        brut = []; signal = [];
-        return requestAnimationFrame(boucle);
-      }
-
-      brut.push({ t: now, r });
-      brut = brut.filter(p => now - p.t < 7000);
-
-      // Filtrage simple : moyenne courte - moyenne longue (supprime le décalage lumineux)
-      const moy = arr => arr.reduce((a, b) => a + b.r, 0) / arr.length;
-      const val = moy(brut.slice(-4)) - moy(brut.slice(-30));
-      signal.push({ t: now, v: val });
-      signal = signal.filter(p => now - p.t < 7000);
-
-      dessinerCourbe();
-      calculerBPM(now);
-      requestAnimationFrame(boucle);
-    }
-
-    function dessinerCourbe() {
-      const pts = signal.slice(-150);
-      const max = Math.max(...pts.map(p => Math.abs(p.v)), 0.5);
-      ctxG.clearRect(0, 0, 300, 100);
-      ctxG.strokeStyle = '#2ecc71'; ctxG.lineWidth = 2; ctxG.beginPath();
-      pts.forEach((p, i) => {
-        const x = (i / 150) * 300, y = 50 - (p.v / max) * 40;
-        i === 0 ? ctxG.moveTo(x, y) : ctxG.lineTo(x, y);
-      });
-      ctxG.stroke();
-    }
-
-    function calculerBPM(now) {
-      if (signal.length < 70) { $('etat').textContent = '⏳ Mesure en cours... gardez le doigt immobile (8 s).'; return; }
-
-      // Détection des pics (battements) espacés d'au moins 380 ms
-      const max = Math.max(...signal.map(p => p.v));
-      const pics = [];
-      for (let i = 1; i < signal.length - 1; i++) {
-        if (signal[i].v > signal[i - 1].v && signal[i].v >= signal[i + 1].v && signal[i].v > max * 0.25) {
-          if (!pics.length || signal[i].t - pics[pics.length - 1] > 380) pics.push(signal[i].t);
-        }
-      }
-
-      // Intervalles valides (entre 43 et 158 BPM) + médiane pour ignorer les parasites
-      const dts = [];
-      for (let i = 1; i < pics.length; i++) {
-        const dt = pics[i] - pics[i - 1];
-        if (dt >= 380 && dt <= 1400) dts.push(dt);
-      }
-      if (dts.length < 3) return;
-
-      dts.sort((a, b) => a - b);
-      const bpm = Math.round(60000 / dts[Math.floor(dts.length / 2)]);
-      $('bpm').textContent = bpm + ' BPM';
-      $('etat').textContent = '✅ Pouls détecté et envoyé au Miroir en direct !';
-
-      if (now - dernierEnvoi > 1000 && client.connected) {
-        dernierEnvoi = now;
-        client.publish(TOPIC_TEL, JSON.stringify({ pouls: bpm }));
-      }
-    }
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>
