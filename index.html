@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Miroir Santé Connecté - IUT</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Écran de veille RGPD (caché par défaut) -->
+  <div id="veille" class="cache" onclick="reveiller()">
+    <div id="horloge-veille">--:--:--</div>
+    <h2>Miroir en veille — Confidentialité (RGPD)</h2>
+    <p>Toutes les données de la session ont été effacées.</p>
+    <p id="dist-veille" class="badge radar">📡 Approchez-vous (&lt; 80 cm) ou touchez l'écran</p>
+  </div>
+
+  <!-- Notification rapide lors d'une purge -->
+  <div id="toast" class="cache">🔒 Purge RGPD effectuée</div>
+
+  <!-- En-tête -->
+  <header>
+    <div>
+      <h1>Miroir Santé Connecté</h1>
+      <p class="gris">Bâtiment B - IUT • Traitement 100 % Anonyme</p>
+    </div>
+    <div class="statuts">
+      <span id="badge-mqtt" class="badge attente">🟡 En attente de Wokwi...</span>
+      <span id="badge-radar" class="badge radar">📡 Radar : -- cm</span>
+      <h2 id="horloge">--:--:--</h2>
+    </div>
+  </header>
+
+  <!-- 3 Colonnes principales -->
+  <main class="colonnes">
+
+    <!-- 1. URGENCE -->
+    <section class="boite rouge">
+      <h3>🚨 1. Urgence &amp; Secours</h3>
+      <button id="btn-sos" onclick="alerterSOS('tactile')">🆘 APPELER LA SÉCURITÉ</button>
+
+      <div id="msg-sos" class="alerte-sos cache">
+        <b>✅ Alerte transmise au PC Sécurité (Bât. B)</b>
+        <p id="heure-sos"></p>
+        <button class="btn-petit" onclick="annulerSOS()">Annuler / Acquitter</button>
+      </div>
+
+      <h4>Gestes qui sauvent :</h4>
+      <ul>
+        <li><b>Saignement :</b> Comprimer la plaie avec un tissu propre.</li>
+        <li><b>Malaise (PLS) :</b> Allonger la personne sur le côté.</li>
+        <li><b>Arrêt :</b> Défibrillateur dans le hall (appeler le 15 / 112).</li>
+      </ul>
+    </section>
+
+    <!-- 2. BILAN SANTÉ -->
+    <section class="boite bleue">
+      <h3>🩺 2. Bilan Rapide</h3>
+      <div class="bloc">
+        <div class="mesure">
+          <div><small class="gris">Température</small><div id="val-temp" class="valeur">-- °C</div></div>
+          <span id="etat-temp" class="pill gris-bg">En attente</span>
+        </div>
+        <div class="mesure">
+          <div><small class="gris">Pouls</small><div id="val-pouls" class="valeur">-- BPM</div></div>
+          <span id="etat-pouls" class="pill gris-bg">En attente</span>
+        </div>
+        <button onclick="analyser()">🔍 Analyser les constantes</button>
+      </div>
+
+      <h4>Quel est votre symptôme ?</h4>
+      <div class="grille-symp">
+        <button class="btn-symp" onclick="choisirSymptome('Fièvre', this)">🤒 Fièvre</button>
+        <button class="btn-symp" onclick="choisirSymptome('Malaise', this)">💫 Malaise</button>
+        <button class="btn-symp" onclick="choisirSymptome('Blessure', this)">🩹 Blessure</button>
+        <button class="btn-symp" onclick="choisirSymptome('Stress', this)">😰 Stress</button>
+      </div>
+
+      <div class="conseil">
+        <b style="color:#3498db;">💡 Orientation &amp; Conseil :</b>
+        <p id="texte-conseil">Approchez-vous, lancez une analyse ou choisissez un symptôme.</p>
+      </div>
+    </section>
+
+    <!-- 3. BIEN-ÊTRE -->
+    <section class="boite verte">
+      <h3>🧘 3. Apaisement &amp; Stress</h3>
+      <p class="centre gris">Cohérence Cardiaque (4s / 4s)</p>
+      <div id="cercle">PRÊT</div>
+      <p id="info-zen" class="centre gris">Appuyez pour démarrer</p>
+      <button id="btn-zen" onclick="respirer()">▶ Démarrer l'exercice</button>
+
+      <h4>📞 Lignes d'écoute étudiantes :</h4>
+      <ul>
+        <li><b>Nightline :</b> 01 88 32 12 32</li>
+        <li><b>Urgence Psy :</b> 3114 (24h/24)</li>
+        <li><b>Infirmerie Campus :</b> Bâtiment A — RDC</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <!-- Bandeau de secours (pour tester même sans Wokwi) -->
+  <footer>
+    <span>🧪 <b>Contrôle démo (secours) :</b></span>
+    <div>
+      <button onclick="simuler('normal')">✅ Normal</button>
+      <button onclick="simuler('fievre')">🌡️ Fièvre</button>
+      <button onclick="purgeRGPD()">🔒 Départ &amp; Purge RGPD</button>
+    </div>
+  </footer>
+
+  <!-- Connexion MQTT + notre script -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
