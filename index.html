@@ -9,7 +9,7 @@
 <body>
 
   <!-- Écran de veille RGPD (caché par défaut) -->
-  <div id="veille" class="cache" onclick="reveiller()">
+  <div id="veille" class="cache" onclick="accueillirPatient()">
     <div id="horloge-veille">--:--:--</div>
     <h2>Miroir en veille — Confidentialité (RGPD)</h2>
     <p>Toutes les données de la session ont été effacées.</p>
@@ -26,6 +26,7 @@
       <p class="gris">Bâtiment B - IUT • Traitement 100 % Anonyme</p>
     </div>
     <div class="statuts">
+      <span id="badge-voix" class="badge ok" style="cursor:pointer;" onclick="basculerVoix()">🔊 Voix : ON</span>
       <span id="badge-mqtt" class="badge attente">🟡 Connexion MQTT...</span>
       <span id="badge-radar" class="badge radar">📡 Radar : -- cm</span>
       <h2 id="horloge">--:--:--</h2>
@@ -101,11 +102,12 @@
 
   </main>
 
-  <!-- Bandeau d'accès capteur téléphone + secours démo -->
+  <!-- Bandeau d'accès capteur téléphone + accueil vocal + secours démo -->
   <footer>
     <span>📱 <b>Capteur mobile &amp; Démo :</b></span>
     <div>
-      <button class="btn-tel" onclick="location.href='capteur-tel.html'">📷 Ouvrir Capteur Pouls (Tél)</button>
+      <button class="btn-tel" onclick="location.href='capteur-tel.html'">📷 Capteur Pouls (Tél)</button>
+      <button onclick="accueillirPatient()">🗣️ Accueil vocal</button>
       <button onclick="simuler('normal')">✅ Normal</button>
       <button onclick="simuler('fievre')">🌡️ Fièvre</button>
       <button onclick="purgeRGPD()">🔒 Départ &amp; Purge RGPD</button>
